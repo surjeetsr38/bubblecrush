@@ -2,89 +2,91 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Bubble Crush</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bubble Match Game</title>
   <style>
     body {
       margin: 0;
-      background: #111;
-      color: #fff;
-      font-family: Arial, sans-serif;
-      text-align: center;
+      padding: 0;
+      background: linear-gradient(to bottom right, #89f7fe, #66a6ff);
       display: flex;
       flex-direction: column;
+      align-items: center;
+      font-family: Arial, sans-serif;
       min-height: 100vh;
+      justify-content: center;
     }
-    h2 {
-      margin-top: 10px;
+
+    h1 {
+      margin: 10px 0;
+      color: #333;
+      text-align: center;
     }
+
+    .scoreboard {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin-bottom: 10px;
+      font-weight: bold;
+      color: #333;
+      flex-wrap: wrap;
+    }
+
     #board {
       display: grid;
       grid-template-columns: repeat(8, 1fr);
       grid-template-rows: repeat(8, 1fr);
-      gap: 2px; /* grid lines */
+      gap: 2px;
+      background: #333;
+      border: 3px solid #222;
       width: 90vmin;
       height: 90vmin;
-      margin: 20px auto;
-      border: 2px solid #fff;
-      background: #333;
-      max-width: 450px;
-      max-height: 450px;
-      box-sizing: border-box;
+      max-width: 400px;
+      max-height: 400px;
+      touch-action: none;
     }
+
     .bubble {
       width: 100%;
       height: 100%;
       border-radius: 50%;
-      cursor: pointer;
+      background-color: red;
+      box-shadow: inset -2px -2px 6px rgba(0,0,0,0.3);
     }
-    .striped {
-      background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.6) 0 4px, transparent 4px 8px);
-    }
-    .bomb {
-      box-shadow: 0 0 15px 5px white inset;
-    }
-    #score, #timer, #bestScore {
-      font-size: 20px;
-      margin: 5px;
-    }
-    #startBtn {
+
+    button {
+      margin: 15px;
       padding: 10px 20px;
-      background: cyan;
+      font-size: 16px;
       border: none;
-      border-radius: 8px;
-      font-weight: bold;
+      border-radius: 6px;
+      background: #333;
+      color: #fff;
       cursor: pointer;
-      margin-top: 10px;
+      transition: background 0.2s;
     }
-    #startBtn:hover {
-      background: orange;
+    button:hover {
+      background: #555;
     }
+
     footer {
       margin-top: auto;
       padding: 10px;
-      background: #222;
       font-size: 14px;
-      color: #aaa;
-    }
-    @media (max-width: 500px) {
-      #board {
-        width: 95vw;
-        height: 95vw;
-      }
-      #score, #timer, #bestScore {
-        font-size: 16px;
-      }
-      #startBtn {
-        width: 80%;
-      }
+      color: #333;
+      text-align: center;
     }
   </style>
 </head>
 <body>
-  <h2>🫧 Bubble Crush</h2>
-  <div id="score">Score: 0</div>
-  <div id="bestScore">Best Score: 0</div>
-  <div id="timer">Time: 60</div>
+
+  <h1>Bubble Match Game</h1>
+  <div class="scoreboard">
+    <div id="score">Score: 0</div>
+    <div id="bestScore">Best Score: 0</div>
+    <div id="timer">Time: 60</div>
+  </div>
   <button id="startBtn">Start Game</button>
   <div id="board"></div>
 
@@ -124,13 +126,12 @@
           board.appendChild(bubble);
           bubbles.push(bubble);
         }
-      } while (hasInitialMatches()); // regenerate if initial matches exist
-
+      } while (hasInitialMatches());
       addDragEvents();
+      addTouchEvents();
     }
 
     function hasInitialMatches() {
-      // quick check if any row/col of 3 exists
       for (let i = 0; i < 64; i++) {
         let rowEnd = Math.floor(i / width) * width + (width - 2);
         if (i <= rowEnd) {
@@ -149,7 +150,7 @@
       return false;
     }
 
-    // Drag logic
+    // --- Drag logic (desktop) ---
     let colorBeingDragged, colorBeingReplaced;
     let squareIdBeingDragged, squareIdBeingReplaced;
 
@@ -176,6 +177,51 @@
 
     function dragEnd() {
       if (!gameRunning) return;
+      handleSwap();
+    }
+
+    // --- Touch logic (mobile) ---
+    let touchStartX, touchStartY;
+
+    function addTouchEvents() {
+      bubbles.forEach(b => {
+        b.addEventListener("touchstart", touchStart, {passive: true});
+        b.addEventListener("touchend", touchEnd, {passive: true});
+      });
+    }
+
+    function touchStart(e) {
+      if (!gameRunning) return;
+      squareIdBeingDragged = parseInt(this.id);
+      colorBeingDragged = this.style.backgroundColor;
+      let touch = e.touches[0];
+      touchStartX = touch.clientX;
+      touchStartY = touch.clientY;
+    }
+
+    function touchEnd(e) {
+      if (!gameRunning) return;
+      let touch = e.changedTouches[0];
+      let dx = touch.clientX - touchStartX;
+      let dy = touch.clientY - touchStartY;
+
+      // detect swipe direction
+      if (Math.abs(dx) > Math.abs(dy)) {
+        squareIdBeingReplaced = dx > 0 ? squareIdBeingDragged + 1 : squareIdBeingDragged - 1;
+      } else {
+        squareIdBeingReplaced = dy > 0 ? squareIdBeingDragged + width : squareIdBeingDragged - width;
+      }
+
+      if (squareIdBeingReplaced >= 0 && squareIdBeingReplaced < 64) {
+        colorBeingReplaced = bubbles[squareIdBeingReplaced].style.backgroundColor;
+        bubbles[squareIdBeingReplaced].style.backgroundColor = colorBeingDragged;
+        bubbles[squareIdBeingDragged].style.backgroundColor = colorBeingReplaced;
+        handleSwap();
+      }
+    }
+
+    // Common swap validator
+    function handleSwap() {
       let validMoves = [
         squareIdBeingDragged - 1,
         squareIdBeingDragged - width,
@@ -193,7 +239,7 @@
       squareIdBeingReplaced = null;
     }
 
-    // Check matches
+    // --- Match check + gravity ---
     function checkRowForThreeOrMore() {
       for (let i = 0; i < 64; i++) {
         let rowEnd = Math.floor(i / width) * width + (width - 2);
@@ -280,3 +326,4 @@
   </script>
 </body>
 </html>
+
